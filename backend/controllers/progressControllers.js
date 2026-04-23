@@ -17,6 +17,24 @@ export const getUserProgress = async (req, res) => {
   }
 };
 
+// GET: progress for a specific book
+export const getProgressByBook = async (req, res) => {
+  try {
+    const { userId, bookId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(bookId)) {
+      return res.status(400).json({ message: "Invalid userId or bookId" });
+    }
+
+    const progress = await Progress.findOne({ userId, bookId });
+    if (!progress) return res.json({ currentPage: 1, totalPages: 0, progress: 0 });
+
+    return res.json(progress);
+  } catch (error) {
+    return res.status(500).json({ message: "Error fetching progress", error });
+  }
+};
+
 // UPDATE or CREATE progress (upsert)
 export const updateProgress = async (req, res) => {
   try {
@@ -26,14 +44,11 @@ export const updateProgress = async (req, res) => {
       return res.status(400).json({ message: "userId and bookId are required" });
     }
 
-    if (
-      !mongoose.Types.ObjectId.isValid(userId) ||
-      !mongoose.Types.ObjectId.isValid(bookId)
-    ) {
+    if (!mongoose.Types.ObjectId.isValid(userId) || !mongoose.Types.ObjectId.isValid(bookId)) {
       return res.status(400).json({ message: "Invalid userId or bookId" });
     }
 
-    // ✅ safe numbers
+    // safe numbers
     const tp = Math.max(Number(totalPages || 1), 1);
     const cp = Math.min(Math.max(Number(currentPage || 1), 1), tp);
     const percent = Math.min(100, Math.max(0, Math.round((cp / tp) * 100)));

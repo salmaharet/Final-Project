@@ -1,149 +1,147 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
-import Cookies from "js-cookie";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Heart } from "lucide-react";
+import Cookies from "js-cookie";
 
 const API = "http://localhost:5000";
+const CATEGORIES = ["All", "Education", "Self Help", "Fiction", "Islamic", "Science"];
 
-const CATEGORIES = [
-  "All",
-  "Education",
-  "Self Help",
-  "Fiction",
-  "Islamic",
-  "Science",
-];
-
-// axios instance
 const api = axios.create({
   baseURL: API,
   withCredentials: true,
 });
 
 const MyBooks = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isWishlist = location.hash === "#wishlist";
+
   const userId =
     Cookies.get("userId") ||
     localStorage.getItem("userId") ||
     sessionStorage.getItem("userId");
 
-  const location = useLocation();
-  const isWishlist = location.hash === "#wishlist";
-
   const [books, setBooks] = useState([]);
   const [progressData, setProgressData] = useState([]);
   const [favorites, setFavorites] = useState({});
   const [activeTab, setActiveTab] = useState("All");
-  const [modalBook, setModalBook] = useState(null);
 
-  const readingIntervalRef = useRef(null);
-
-  /* ================= LOAD BOOKS ================= */
+  // Load books
   useEffect(() => {
-    api.get("/api/admin/books").then((res) => setBooks(res.data));
+    api.get("/api/admin/books")
+      .then(res => setBooks(res.data))
+      .catch(console.error);
   }, []);
 
-  /* ================= LOAD PROGRESS ================= */
+  // Load user progress
   useEffect(() => {
     if (!userId) return;
-    api.get(`/api/progress/${userId}`).then((res) => setProgressData(res.data));
+
+    api.get(`/api/progress/${userId}`)
+      .then(res => setProgressData(res.data))
+      .catch(console.error);
   }, [userId]);
 
-  /* ================= LOAD FAVORITES ================= */
+  // Load favorites
   useEffect(() => {
-    if (!userId || books.length === 0) return;
+    if (books.length === 0) return;
 
-    books.forEach((book) => {
-      api
-        .get(`/api/rate/status/${userId}/${book._id}`)
-        .then((res) =>
-          setFavorites((prev) => ({
+    books.forEach(book => {
+      api.get(`/api/wishlist/status/${book._id}`)
+        .then(res => {
+          setFavorites(prev => ({
             ...prev,
-            [book._id]: res.data?.favorite || false,
-          }))
-        )
-        .catch(() =>
-          setFavorites((prev) => ({ ...prev, [book._id]: false }))
-        );
+            [book._id]: res.data?.favorite || false
+          }));
+        })
+        .catch(() => {
+          setFavorites(prev => ({
+            ...prev,
+            [book._id]: false
+          }));
+        });
     });
-  }, [books, userId]);
+  }, [books]);
 
-  /* ================= HELPERS ================= */
+  // Helpers
   const findProgress = (id) =>
-    progressData.find((p) => String(p.bookId) === String(id));
+    progressData.find(p => String(p.bookId) === String(id));
 
-  const getProgress = (id) => findProgress(id)?.progress || 0;
+  const getProgress = (id) =>
+    findProgress(id)?.progress || 0;
 
-  /* ================= ❤️ TOGGLE FAVORITE ================= */
+  // Toggle favorite
   const toggleFavorite = async (bookId) => {
-    // 🔥 optimistic UI
-    setFavorites((prev) => ({ ...prev, [bookId]: !prev[bookId] }));
-
     try {
-      const res = await api.post("/api/rate/favorite", { userId, bookId });
+      const res = await api.post("/api/wishlist/favorite", { bookId });
       const fav = res.data?.favorite ?? false;
 
-      setFavorites((prev) => ({ ...prev, [bookId]: fav }));
+      setFavorites(prev => ({
+        ...prev,
+        [bookId]: fav
+      }));
 
-      // 🔔 TELL TOPBAR TO UPDATE COUNT
       window.dispatchEvent(new Event("wishlist:changed"));
     } catch (err) {
-      // rollback haddii error
-      setFavorites((prev) => ({ ...prev, [bookId]: !prev[bookId] }));
+      console.error("Error toggling favorite:", err);
+      alert("Please login first");
     }
   };
 
-  /* ================= FILTER ================= */
-  const filteredBooks = books.filter((book) => {
+  // ✅ FIXED Continue Reading ONLY
+  const continueReading = (bookId) => {
+    const page = findProgress(bookId)?.currentPage || 1;
+    navigate(`/dashboard/reader/${bookId}?page=${page}`);
+  };
+
+  // Filter
+  const filteredBooks = books.filter(book => {
     const byCategory =
       activeTab === "All" || book.category === activeTab;
-    const byWishlist = isWishlist ? favorites[book._id] : true;
+
+    const byWishlist =
+      isWishlist ? favorites[book._id] : true;
+
     return byCategory && byWishlist;
   });
 
-  /* ================= UI ================= */
   return (
     <div className="p-6 bg-gray-100 min-h-screen">
       <h2 className="text-3xl font-bold text-center mb-6">
         {isWishlist ? "❤️ My Wishlist" : "📚 My Books"}
       </h2>
 
-      {/* CATEGORY TABS */}
+      {/* Categories */}
       <div className="flex flex-wrap justify-center gap-3 mb-8">
-        {CATEGORIES.map((cat) => (
+        {CATEGORIES.map(cat => (
           <button
             key={cat}
             onClick={() => setActiveTab(cat)}
             className={`px-4 py-1.5 rounded-full text-sm font-semibold transition
-              ${
-                activeTab === cat
-                  ? "bg-purple-600 text-white"
-                  : "bg-white text-gray-600 hover:bg-purple-100"
-              }`}
+              ${activeTab === cat
+                ? "bg-purple-600 text-white"
+                : "bg-white text-gray-600 hover:bg-purple-100"}`}
           >
             {cat}
           </button>
         ))}
       </div>
 
-      {/* EMPTY STATE */}
       {filteredBooks.length === 0 && (
         <p className="text-center text-gray-500 mt-20">
           No books found 📭
         </p>
       )}
 
-      {/* BOOK GRID */}
+      {/* Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
-        {filteredBooks.map((book) => {
+        {filteredBooks.map(book => {
           const progress = getProgress(book._id);
           const isFav = favorites[book._id];
 
           return (
-            <div
-              key={book._id}
-              className="bg-white rounded-2xl shadow hover:shadow-lg overflow-hidden flex flex-col"
-            >
+            <div key={book._id} className="bg-white rounded-2xl shadow hover:shadow-lg overflow-hidden flex flex-col">
               <div className="relative h-60">
                 <img
                   src={`${API}/uploads/${book.cover}`}
@@ -151,21 +149,14 @@ const MyBooks = () => {
                   className="w-full h-full object-cover"
                 />
 
-                {/* ❤️ HEART */}
                 <button
                   onClick={() => toggleFavorite(book._id)}
-                  className={`absolute top-3 right-3 p-2 rounded-full transition-all
-                    ${
-                      isFav
-                        ? "bg-red-100 text-red-600 scale-110"
-                        : "bg-white/80 text-gray-400 hover:text-red-500"
-                    }`}
+                  className={`absolute top-3 right-3 p-2 rounded-full
+                    ${isFav
+                      ? "bg-red-100 text-red-600"
+                      : "bg-white/80 text-gray-400"}`}
                 >
-                  <Heart
-                    className={`w-6 h-6 ${
-                      isFav ? "fill-red-500" : "fill-none"
-                    }`}
-                  />
+                  <Heart className={`w-6 h-6 ${isFav ? "fill-red-500" : ""}`} />
                 </button>
               </div>
 
@@ -190,9 +181,15 @@ const MyBooks = () => {
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="text-right text-xs mt-1">{progress}%</p>
 
-                <button className="mt-4 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700">
+                <p className="text-right text-xs mt-1">
+                  {progress}%
+                </p>
+
+                <button
+                  onClick={() => continueReading(book._id)}
+                  className="mt-4 bg-purple-600 text-white py-2 rounded-lg hover:bg-purple-700"
+                >
                   Continue Reading
                 </button>
               </div>

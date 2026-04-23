@@ -1,9 +1,7 @@
 import mongoose from "mongoose";
 import Wishlist from "../models/wishlist.js";
 
-/* =========================
-   TOGGLE FAVORITE
-========================= */
+/* ================= TOGGLE FAVORITE ================= */
 export const toggleFavorite = async (req, res) => {
   try {
     const { userId, bookId } = req.body;
@@ -22,71 +20,50 @@ export const toggleFavorite = async (req, res) => {
     const existing = await Wishlist.findOne({ userId, bookId });
 
     if (existing) {
-      // toggle
       existing.favorite = !existing.favorite;
       await existing.save();
       return res.json({ favorite: existing.favorite });
     }
 
-    // create new favorite
     const fav = await Wishlist.create({
       userId,
       bookId,
       favorite: true,
     });
 
-    return res.json({ favorite: fav.favorite });
+    return res.json({ favorite: true });
   } catch (error) {
-    return res.status(500).json({ message: "Favorite error", error });
+    res.status(500).json({ message: "Favorite error" });
   }
 };
 
-/* =========================
-   GET FAVORITE STATUS
-========================= */
+/* ================= FAVORITE STATUS ================= */
 export const getFavoriteStatus = async (req, res) => {
-  try {
-    const { userId, bookId } = req.params;
-
-    const fav = await Wishlist.findOne({ userId, bookId });
-    return res.json({ favorite: fav ? fav.favorite : false });
-  } catch (error) {
-    return res.status(500).json({ message: "Status error", error });
-  }
+  const { userId, bookId } = req.params;
+  const fav = await Wishlist.findOne({ userId, bookId });
+  res.json({ favorite: fav ? fav.favorite : false });
 };
 
-/* =========================
-   GET USER WISHLIST
-========================= */
+/* ================= USER WISHLIST ================= */
 export const getUserWishlist = async (req, res) => {
-  try {
-    const { userId } = req.params;
+  const { userId } = req.params;
 
-    const list = await Wishlist.find({
-      userId,
-      favorite: true,
-    }).populate("bookId");
+  const list = await Wishlist.find({
+    userId,
+    favorite: true,
+  }).populate("bookId");
 
-    return res.json(list);
-  } catch (error) {
-    return res.status(500).json({ message: "Wishlist error", error });
-  }
+  res.json(list);
 };
 
-/* =========================
-   GET WISHLIST COUNT
-========================= */
+/* ================= WISHLIST COUNT ================= */
 export const getWishlistCount = async (req, res) => {
-  try {
-    const { userId } = req.params;
+  const { userId } = req.params;
 
-    const count = await Wishlist.countDocuments({
-      userId,
-      favorite: true,
-    });
+  const count = await Wishlist.countDocuments({
+    userId,
+    favorite: true,
+  });
 
-    return res.json({ count });
-  } catch (error) {
-    return res.status(500).json({ message: "Wishlist count error", error });
-  }
+  res.json({ count });
 };

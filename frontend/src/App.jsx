@@ -20,6 +20,7 @@ import DashboardLayout from "./components/dashboard/DashboardLayout";
 import MyBooks from "./components/dashboard/dashpages/MyBooks";
 import Discussions from "./components/dashboard/dashpages/Discussions";
 import Profile from "./components/dashboard/dashpages/Profile";
+import Reader from "./components/dashboard/dashpages/Reader";
 
 // Popups + Auth
 import LoginPopup from "./pages/LoginModal";
@@ -35,7 +36,6 @@ import TermsOfService from "./pages/support/TermsAndConditions";
 function AppContent() {
   const location = useLocation();
 
-  // Popup states
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
@@ -44,7 +44,8 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col text-gray-900">
-      {/* Navbar (hidden inside dashboard) */}
+      
+      {/* Navbar */}
       {!isDashboard && (
         <Navbar
           openLogin={() => setShowLogin(true)}
@@ -53,10 +54,10 @@ function AppContent() {
         />
       )}
 
-      {/* LOGIN POPUP */}
+      {/* LOGIN */}
       {showLogin && (
         <LoginPopup
-          onClose={() => setShowLogin(false)} // ✅ X Button will close modal
+          onClose={() => setShowLogin(false)}
           openSignup={() => {
             setShowLogin(false);
             setShowSignup(true);
@@ -68,7 +69,7 @@ function AppContent() {
         />
       )}
 
-      {/* SIGNUP POPUP */}
+      {/* SIGNUP */}
       {showSignup && (
         <RegisterPopup
           onClose={() => setShowSignup(false)}
@@ -79,7 +80,7 @@ function AppContent() {
         />
       )}
 
-      {/* FORGOT PASSWORD POPUP */}
+      {/* FORGOT */}
       {showForgot && (
         <ForgotPassword
           onClose={() => setShowForgot(false)}
@@ -90,10 +91,11 @@ function AppContent() {
         />
       )}
 
-      {/* PAGE ROUTES */}
+      {/* ROUTES */}
       <main className="flex-grow">
         <Routes>
-          {/* Landing */}
+
+          {/* Home */}
           <Route
             path="/"
             element={
@@ -108,7 +110,7 @@ function AppContent() {
           <Route path="/explore" element={<Explore />} />
           <Route path="/books/:id" element={<BookDetails />} />
 
-          {/* Forgot + Reset Password Pages */}
+          {/* Auth Pages */}
           <Route
             path="/forgot-password"
             element={
@@ -125,16 +127,20 @@ function AppContent() {
             <Route path="my-books" element={<MyBooks />} />
             <Route path="discussions" element={<Discussions />} />
             <Route path="profile" element={<Profile />} />
+
+            {/* ✅ IMPORTANT FIX (already correct but confirmed) */}
+            <Route path="reader/:bookId" element={<Reader />} />
           </Route>
 
-          {/* Public Support Pages */}
+          {/* Support */}
           <Route path="/faq" element={<FAQ />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/terms-of-service" element={<TermsOfService />} />
+
         </Routes>
       </main>
 
-      {/* Footer (hidden inside dashboard) */}
+      {/* Footer */}
       {!isDashboard && <Footer />}
     </div>
   );
